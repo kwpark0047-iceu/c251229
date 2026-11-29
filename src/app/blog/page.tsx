@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { BookOpen, CalendarDays, ExternalLink, MessageCircle, Train } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
-import { getNaverBlogFeed, NAVER_BLOG_URL, type NaverBlogPost } from '@/lib/naver-blog';
+import { getNaverBlogFeed, getPostUrl, NAVER_BLOG_URL, type NaverBlogPost } from '@/lib/naver-blog';
 import { origin, publicMetadata, publicSchema } from '../seo';
 
 export const metadata: Metadata = publicMetadata('/blog');
@@ -36,19 +36,16 @@ function PostCard({ post, featured = false }: { post: NaverBlogPost; featured?: 
           <time dateTime={post.publishedAt}>{formatDate(post.publishedAt)}</time>
         </div>
         <h2 className={`${featured ? 'text-2xl md:text-3xl' : 'text-xl'} mb-4 font-bold leading-snug text-white transition-colors group-hover:text-blue-300`}>
-          {post.title}
+          <Link href={getPostUrl(post)}>{post.title}</Link>
         </h2>
         <p className="mb-6 line-clamp-3 text-sm leading-7 text-gray-400">{post.excerpt}</p>
-        <a
-          href={post.link}
-          target="_blank"
-          rel="noopener noreferrer"
+        <Link
+          href={getPostUrl(post)}
           className="mt-auto inline-flex w-fit items-center gap-2 text-sm font-semibold text-blue-400 hover:text-blue-300"
-          aria-label={`${post.title} 원문 읽기 (새 창)`}
+          aria-label={`${post.title} 자세히 읽기`}
         >
-          네이버 블로그에서 읽기
-          <ExternalLink className="h-4 w-4" aria-hidden="true" />
-        </a>
+          핵심 내용 자세히 읽기
+        </Link>
       </div>
     </article>
   );
@@ -65,7 +62,7 @@ export default async function BlogPage() {
     itemListElement: posts.map((post, index) => ({
       '@type': 'ListItem',
       position: index + 1,
-      url: post.link,
+      url: new URL(getPostUrl(post), origin).href,
       name: post.title,
     })),
   }).replace(/</g, '\\u003c');
