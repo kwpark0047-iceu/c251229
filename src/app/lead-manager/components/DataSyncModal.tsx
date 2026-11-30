@@ -32,6 +32,7 @@ interface SourceResult {
   error?: string;
   warning?: string;
   failed?: number;
+  failureSamples?: string[];
 }
 
 interface SyncRequestBody {
@@ -447,6 +448,11 @@ function SourceCard({ source, selected, state, onToggle, isCurrent }: SourceCard
       )}
 
       {state?.result?.warning && <p className="text-xs text-amber-500">{state.result.warning}</p>}
+      {isPartial && state?.result?.failureSamples?.[0] && (
+        <p className="mt-1 text-xs text-amber-600" title={state.result.failureSamples.join('\n')}>
+          원인: {state.result.failureSamples[0]}
+        </p>
+      )}
       {/* 실패 결과 */}
       {isError && state?.result?.error && (
         <p className="text-xs text-red-400 truncate" title={state.result.error}>

@@ -54,13 +54,19 @@ import { removeDuplicateLeads, groupDuplicateLeads, mergeDuplicateLeads } from '
 
 import GridView from './components/GridView';
 import ListView from './components/ListView';
-import SettingsModal from './components/SettingsModal';
-import SyncProgressModal from './components/SyncProgressModal';
 import DuplicateManager from './components/DuplicateManager';
-import SopoLookupModal from './components/crm/SopoLookupModal';
 
-// MapView를 dynamic 임포트 (SSR 방지)
 import dynamic from 'next/dynamic';
+const PanelLoading = () => (
+  <div className="flex min-h-64 items-center justify-center rounded-2xl border border-[var(--border-subtle)] bg-[var(--bg-secondary)]/40">
+    <div className="flex items-center gap-3 text-sm font-medium text-[var(--text-muted)]">
+      <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--border-subtle)] border-t-[var(--metro-line2)]" />
+      화면을 불러오는 중...
+    </div>
+  </div>
+);
+
+// 무거운 탭과 모달은 실제로 열 때만 내려받아 초기 번들을 줄인다.
 const MapView = dynamic(() => import('./components/MapView'), {
   ssr: false,
   loading: () => (
@@ -72,21 +78,26 @@ const MapView = dynamic(() => import('./components/MapView'), {
     </div>
   )
 });
-import InventoryTable from './components/inventory/InventoryTable';
-import InventoryUploadModal from './components/inventory/InventoryUploadModal';
+const InventoryTable = dynamic(() => import('./components/inventory/InventoryTable'), { loading: PanelLoading });
+const InventoryUploadModal = dynamic(() => import('./components/inventory/InventoryUploadModal'));
+const SettingsModal = dynamic(() => import('./components/SettingsModal'));
+const SyncProgressModal = dynamic(() => import('./components/SyncProgressModal'));
+const SopoLookupModal = dynamic(() => import('./components/crm/SopoLookupModal'));
 import ThemeToggle from '@/components/ThemeToggle';
-import { ScheduleCalendar, TaskBoard, TaskFormModal } from './components/schedule';
-import ProposalsView from './components/ProposalsView';
-import FloorPlansView from './components/FloorPlansView';
-import ContractsView from './components/ContractsView';
-import SuperAdminDashboard from './components/admin/SuperAdminDashboard';
+const ScheduleCalendar = dynamic(() => import('./components/schedule/ScheduleCalendar'), { loading: PanelLoading });
+const TaskBoard = dynamic(() => import('./components/schedule/TaskBoard'), { loading: PanelLoading });
+const TaskFormModal = dynamic(() => import('./components/schedule/TaskFormModal'));
+const ProposalsView = dynamic(() => import('./components/ProposalsView'), { loading: PanelLoading });
+const FloorPlansView = dynamic(() => import('./components/FloorPlansView'), { loading: PanelLoading });
+const ContractsView = dynamic(() => import('./components/ContractsView'), { loading: PanelLoading });
+const SuperAdminDashboard = dynamic(() => import('./components/admin/SuperAdminDashboard'), { loading: PanelLoading });
 import { useOnlinePresence } from './use-online-presence';
 import PresenceIndicator from './components/PresenceIndicator';
 import SavedFilters from './components/SavedFilters';
 import { filterStorageKey } from './saved-filters';
 import { TaskWithLead } from './types';
 import CallbackNotification from './components/CallbackNotification';
-import DataSyncModal from './components/DataSyncModal';
+const DataSyncModal = dynamic(() => import('./components/DataSyncModal'));
 import MobileNavBar from './components/MobileNavBar';
 import BackgroundEffect from './components/BackgroundEffect';
 import NotificationCenter from '@/components/NotificationCenter';

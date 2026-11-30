@@ -9,6 +9,7 @@ import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import dynamic from 'next/dynamic';
 import { Lead } from '../types';
 import { useDebounce, useThrottle } from '../hooks/usePerformance';
+import { DEFAULT_MAP_TILES } from '@/lib/map-tiles';
 
 // 동적 임포트로 SSR 방지
 const MapContainer = dynamic(() => import('react-leaflet').then(mod => mod.MapContainer), { ssr: false });
@@ -316,8 +317,9 @@ export default function OptimizedMap({
           className="h-full w-full"
         >
           <TileLayer
-            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
-            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+            attribution={DEFAULT_MAP_TILES.attribution}
+            url={DEFAULT_MAP_TILES.url}
+            maxZoom={DEFAULT_MAP_TILES.maxZoom}
           />
           <MapEventsHandler onEvents={handleMapEvents} />
 

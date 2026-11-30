@@ -43,6 +43,7 @@ import {
 } from "../utils/subway-utils";
 import MapSearchBar from "./MapSearchBar";
 import { getProposals } from "../proposal-service";
+import { DEFAULT_MAP_TILES } from "@/lib/map-tiles";
 import "./MapView.css";
 
 function TileErrorLogger() {
@@ -367,10 +368,9 @@ export default function MapView({
             />
 
             <TileLayer
-              attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; <a href="https://carto.com/attributions">CARTO</a>'
-              url="https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}{r}.png"
-              subdomains="abcd"
-              maxZoom={20}
+              attribution={DEFAULT_MAP_TILES.attribution}
+              url={DEFAULT_MAP_TILES.url}
+              maxZoom={DEFAULT_MAP_TILES.maxZoom}
             />
             <TileErrorLogger />
 

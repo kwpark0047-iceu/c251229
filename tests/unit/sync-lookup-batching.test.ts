@@ -40,4 +40,30 @@ describe('공공데이터 중복 조회 URL 크기', () => {
     expect(result.error?.message).toContain('관리번호');
     expect(fetcher).not.toHaveBeenCalled();
   });
+
+  it('statement timeout이 발생한 기존 리드 갱신을 제한적으로 재시도한다', async () => {
+    let patchAttempts = 0;
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (!init?.method || init.method === 'GET') {
+        return Response.json([{ id: 'lead-1', mgt_no: 'GG_CLINIC_1' }]);
+      }
+      if (init.method === 'PATCH' && patchAttempts++ === 0) {
+        return Response.json(
+          { code: '57014', message: 'canceling statement due to statement timeout' },
+          { status: 500 }
+        );
+      }
+      return new Response(null, { status: 204 });
+    });
+    const client = createClient('http://127.0.0.1:54999', 'synthetic-key', {
+      auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: fetcher },
+    });
+
+    const result = await upsertLeadsByMgtNo(client, [{
+      mgt_no: 'GG_CLINIC_1', biz_name: '합성의원', latitude: 37.5, longitude: 127,
+    }]);
+
+    expect(result).toMatchObject({ savedCount: 1, updatedCount: 1, failedCount: 0 });
+    expect(patchAttempts).toBe(2);
+  });
 });
