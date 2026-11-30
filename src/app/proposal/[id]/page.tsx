@@ -9,11 +9,12 @@ export const metadata = {
   description: '고객 맞춤형 서울 지하철 광고 제안서',
 };
 
-export default async function ProposalPage({ params }: { params: { id: string } }) {
+export default async function ProposalPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   // 제안서 정보 조회 (서버사이드)
   let result;
   try {
-    result = await getProposalWithInventory(params.id);
+    result = await getProposalWithInventory(id);
   } catch (error) {
     console.error('Failed to load proposal:', error);
     result = null;
