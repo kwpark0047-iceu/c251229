@@ -160,8 +160,27 @@ export interface UpsertLeadsResult {
 }
 
 const SELECT_BATCH = 500;  // .in() 조회 분할 크기 (URL 길이 제한 방지)
-const WRITE_BATCH = 25;    // 동시 쓰기 요청 수 제한
+const WRITE_BATCH = 10;    // 대량 동기화 시 DB 잠금·statement timeout을 줄이기 위한 동시 쓰기 제한
 const MAX_ERROR_SAMPLES = 5;
+const TRANSIENT_DB_CODES = new Set(['57014', '40001', '40P01', '55P03']);
+
+function isTransientDbError(error: { code?: string; message?: string } | null | undefined) {
+  if (!error) return false;
+  return TRANSIENT_DB_CODES.has(error.code ?? '')
+    || /statement timeout|deadlock|lock timeout|serialization failure/i.test(error.message ?? '');
+}
+
+async function runWriteWithRetry<T extends { error?: { code?: string; message?: string } | null }>(
+  operation: () => PromiseLike<T>,
+  maxAttempts = 3
+): Promise<T> {
+  let result = await operation();
+  for (let attempt = 1; attempt < maxAttempts && isTransientDbError(result.error); attempt++) {
+    await delay(150 * 2 ** (attempt - 1));
+    result = await operation();
+  }
+  return result;
+}
 
 /** 실패 원인을 짧은 문자열로 모아 로그와 동기화 결과에 남긴다 (중복·개수 제한) */
 function collectErrorSample(result: { errorSamples?: string[] }, err: { code?: string; message?: string } | null | undefined) {
@@ -277,7 +296,9 @@ export async function upsertLeadsByMgtNo(
     // 3. 배치 업데이트 실행
     for (let i = 0; i < toUpdate.length; i += WRITE_BATCH) {
       const results = await Promise.all(
-        toUpdate.slice(i, i + WRITE_BATCH).map(u => supabase.from('leads').update(u.data).eq('id', u.id))
+        toUpdate.slice(i, i + WRITE_BATCH).map(u => runWriteWithRetry(
+          () => supabase.from('leads').update(u.data).eq('id', u.id)
+        ))
       );
       for (const r of results) {
         if (r.error) {
@@ -292,7 +313,7 @@ export async function upsertLeadsByMgtNo(
     const BULK_INSERT_BATCH = 500;
     for (let i = 0; i < toInsert.length; i += BULK_INSERT_BATCH) {
       const chunk = toInsert.slice(i, i + BULK_INSERT_BATCH);
-      const { error } = await supabase.from('leads').insert(chunk);
+      const { error } = await runWriteWithRetry(() => supabase.from('leads').insert(chunk));
       
       if (!error) {
         result.insertedCount += chunk.length;
@@ -303,7 +324,7 @@ export async function upsertLeadsByMgtNo(
         for (let j = 0; j < chunk.length; j += WRITE_BATCH) {
           const fallbackChunk = chunk.slice(j, j + WRITE_BATCH);
           const results = await Promise.all(
-            fallbackChunk.map(lead => supabase.from('leads').insert(lead))
+            fallbackChunk.map(lead => runWriteWithRetry(() => supabase.from('leads').insert(lead)))
           );
           
           for (const r of results) {

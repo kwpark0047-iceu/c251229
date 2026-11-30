@@ -164,6 +164,7 @@ export async function fetchGGAllPages(
   sigunNm?: string,
   pageSize: number = 1000
 ): Promise<{ total: number; rows: any[]; truncated?: boolean }> {
+  const maxPages = 100;
   const deadline = Date.now() + 180_000;
   async function readPage(page: number) {
     const data = await fetchSyncJson(buildGGUrl(config.endpoint, apiKey, page, pageSize, config.supportsSigun === false ? undefined : sigunNm), config.label, deadline);
@@ -178,13 +179,14 @@ export async function fetchGGAllPages(
     return { total: Number(head?.find((item: any) => item.list_total_count !== undefined)?.list_total_count) || 0, rows };
   }
   const first = await readPage(1);
-  const totalPages = Math.min(Math.ceil(first.total / pageSize), 20);
+  const requestedPages = Math.ceil(first.total / pageSize);
+  const totalPages = Math.min(requestedPages, maxPages);
   let allRows = first.rows;
   for (let page = 2; page <= totalPages; page++) {
     const next = await readPage(page);
     allRows = allRows.concat(next.rows);
   }
-  return { total: first.total, rows: allRows, truncated: first.total > 20 * pageSize };
+  return { total: first.total, rows: allRows, truncated: requestedPages > maxPages };
 }
 
 function buildGGUrl(endpoint: string, apiKey: string, page: number, pageSize: number, sigunNm?: string): string {
@@ -527,7 +529,7 @@ export async function syncSource(
       } else if (sync) {
         saved = leads.length;
       }
-      const syncResult: SyncSourceResult = { source: sourceKey, label: config.label, total, fetched: leads.length, saved, inserted, updated, skipped, failed, failureSamples, ...(truncated ? { warning: '페이지 제한으로 일부 데이터만 수집했습니다. 지역 범위를 좁혀 확인해 주세요.' } : {}) };
+      const syncResult: SyncSourceResult = { source: sourceKey, label: config.label, total, fetched: leads.length, saved, inserted, updated, skipped, failed, failureSamples, ...(truncated ? { warning: `제공기관 응답 한도 때문에 전체 ${total.toLocaleString()}건 중 ${leads.length.toLocaleString()}건을 수집했습니다. 시군구를 나누어 이어서 동기화해 주세요.` } : {}) };
       if (sync) await logSyncSource(supabase, orgId, sourceKey, config.label, syncResult);
       console.log(`[sync-engine] ${config.label} 완료: ${leads.length}/${total}건 (저장: ${saved}건)`);
       return syncResult;
@@ -574,7 +576,7 @@ export async function syncSource(
       } else if (sync) {
         saved = leads.length;
       }
-      const syncResult: SyncSourceResult = { source: sourceKey, label: config.label, total, fetched: leads.length, saved, inserted, updated, skipped, failed, failureSamples, ...(truncated ? { warning: '페이지 제한으로 일부 데이터만 수집했습니다. 지역 범위를 좁혀 확인해 주세요.' } : {}) };
+      const syncResult: SyncSourceResult = { source: sourceKey, label: config.label, total, fetched: leads.length, saved, inserted, updated, skipped, failed, failureSamples, ...(truncated ? { warning: `제공기관 응답 한도 때문에 전체 ${total.toLocaleString()}건 중 ${leads.length.toLocaleString()}건을 수집했습니다. 범위를 나누어 이어서 동기화해 주세요.` } : {}) };
       if (sync) await logSyncSource(supabase, orgId, sourceKey, config.label, syncResult);
       console.log(`[sync-engine] ${config.label} 완료: ${leads.length}/${total}건 (저장: ${saved}건)`);
       return syncResult;

@@ -51,6 +51,21 @@ describe('공공데이터 수집 회귀 검증', () => {
       .mockResolvedValueOnce(new Response('bad', { status: 400 })));
     await expect(fetchGGAllPages(gg, 'key', undefined, 1)).rejects.toThrow();
   });
+  it('collects every GG page when the provider reports more than twenty pages', async () => {
+    const fetcher = vi.fn((_url: string | URL) => Promise.resolve(new Response(JSON.stringify({
+      AsembyStus: [
+        { head: [{ list_total_count: 21 }, { RESULT: { CODE: 'INFO-000' } }] },
+        { row: [{ BIZPLC_NM: '합성 의원' }] },
+      ],
+    }))));
+    vi.stubGlobal('fetch', fetcher);
+
+    const result = await fetchGGAllPages(gg, 'key', undefined, 1);
+
+    expect(result.rows).toHaveLength(21);
+    expect(result.truncated).toBe(false);
+    expect(fetcher).toHaveBeenCalledTimes(21);
+  });
   it('does not expose an upstream response containing credentials', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('secret-key', { status: 400 })));
     const error = await fetchGGAllPages(gg, 'secret-key').catch(e => e);
