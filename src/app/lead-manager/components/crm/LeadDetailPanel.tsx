@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useEffect, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   X,
   Phone,
@@ -64,6 +65,11 @@ interface LeadDetailPanelProps {
   onStatusChange?: () => void;
 }
 
+export function DetailPanelPortal({ children }: { children: React.ReactNode }) {
+  if (typeof document === 'undefined') return null;
+  return createPortal(children, document.body);
+}
+
 export default function LeadDetailPanel({
   leadId,
   onClose,
@@ -116,16 +122,18 @@ export default function LeadDetailPanel({
 
   if (loading || !lead) {
     return (
-      <div className={`fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-2xl z-50 flex items-center justify-center ${getCardClass()}`}>
-        <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
-      </div>
+      <DetailPanelPortal>
+        <div className={`fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-2xl z-[60] flex items-center justify-center ${getCardClass()}`}>
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+        </div>
+      </DetailPanelPortal>
     );
   }
 
   const statusColor = STATUS_COLORS[lead.status];
 
   return (
-    <>
+    <DetailPanelPortal>
       <div className={`fixed inset-y-0 right-0 w-full max-w-md bg-white shadow-2xl z-[60] flex flex-col pb-[env(safe-area-inset-bottom)] ${getCardClass()}`}>
         {/* 헤더 */}
         <div className={`${statusColor.bg} px-6 py-4 border-b ${statusColor.border}`}>
@@ -537,7 +545,7 @@ export default function LeadDetailPanel({
           nearestExitNo={lead.nearestExitNo}
         />
       )}
-    </>
+    </DetailPanelPortal>
   );
 }
 
