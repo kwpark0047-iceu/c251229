@@ -31,6 +31,7 @@ interface SourceResult {
   saved: number;
   error?: string;
   warning?: string;
+  skipped?: number;
   failed?: number;
   failureSamples?: string[];
 }
@@ -436,15 +437,18 @@ function SourceCard({ source, selected, state, onToggle, isCurrent }: SourceCard
       {/* 성공 결과 */}
       {isSuccess && state?.result && (
         <p className="text-xs text-[var(--metro-line2)]">
-          {state.result.saved.toLocaleString()}건 저장 / {state.result.fetched.toLocaleString()}건 수집
+          {state.result.saved.toLocaleString()}건 저장
+          {(state.result.skipped ?? 0) > 0 && ` / 중복 ${(state.result.skipped ?? 0).toLocaleString()}건 건너뜀`}
+          {' / '}{state.result.fetched.toLocaleString()}건 수집
         </p>
       )}
 
       {/* 일부 실패 결과: 저장된 건수와 실패 건수를 함께 표시 */}
       {isPartial && state?.result && (
-        <p className="text-xs text-amber-500">
-          {state.result.saved.toLocaleString()}건 저장 / {(state.result.failed ?? 0).toLocaleString()}건 실패
-        </p>
+        <div className="text-xs text-amber-500">
+          <p>{state.result.saved.toLocaleString()}건 저장 / {(state.result.failed ?? 0).toLocaleString()}건 실패</p>
+          {(state.result.skipped ?? 0) > 0 && <p>중복 {(state.result.skipped ?? 0).toLocaleString()}건 건너뜀</p>}
+        </div>
       )}
 
       {state?.result?.warning && <p className="text-xs text-amber-500">{state.result.warning}</p>}

@@ -309,34 +309,34 @@ export async function upsertLeadsByMgtNo(
     }
 
     // 4. 대량(Bulk) Insert 실행
+    // 일부 행의 UNIQUE 충돌 때문에 전체 배치를 단건 요청으로 전환하면 요청 수가 폭증한다.
+    // 실패한 묶음만 반으로 나눠 문제 행을 격리하여 정상 행은 계속 묶음 저장한다.
+    const insertResiliently = async (chunk: any[]): Promise<void> => {
+      const { error } = await runWriteWithRetry(() => supabase.from('leads').insert(chunk));
+      if (!error) {
+        result.insertedCount += chunk.length;
+        return;
+      }
+
+      if (chunk.length > 1) {
+        const midpoint = Math.ceil(chunk.length / 2);
+        await insertResiliently(chunk.slice(0, midpoint));
+        await insertResiliently(chunk.slice(midpoint));
+        return;
+      }
+
+      if (error.code === '23505') result.skippedCount++;
+      else {
+        result.failedCount++;
+        collectErrorSample(result, error);
+      }
+    };
+
     // 500건씩 묶어서 한 번에 insert 시도
     const BULK_INSERT_BATCH = 500;
     for (let i = 0; i < toInsert.length; i += BULK_INSERT_BATCH) {
       const chunk = toInsert.slice(i, i + BULK_INSERT_BATCH);
-      const { error } = await runWriteWithRetry(() => supabase.from('leads').insert(chunk));
-      
-      if (!error) {
-        result.insertedCount += chunk.length;
-      } else {
-        // Bulk Insert 실패 시 (예: UNIQUE 제약조건 충돌 등), 단건 인서트로 Fallback 처리
-        console.warn(`[sync-utils] Bulk Insert 실패, 단건 처리로 Fallback 진행 (${chunk.length}건) - ${error.message}`);
-        
-        for (let j = 0; j < chunk.length; j += WRITE_BATCH) {
-          const fallbackChunk = chunk.slice(j, j + WRITE_BATCH);
-          const results = await Promise.all(
-            fallbackChunk.map(lead => runWriteWithRetry(() => supabase.from('leads').insert(lead)))
-          );
-          
-          for (const r of results) {
-            if (!r.error) result.insertedCount++;
-            else if (r.error.code === '23505') result.skippedCount++;
-            else {
-              result.failedCount++;
-              collectErrorSample(result, r.error);
-            }
-          }
-        }
-      }
+      await insertResiliently(chunk);
     }
 
     result.savedCount = result.insertedCount + result.updatedCount;
