@@ -25,4 +25,16 @@ describe('동기화 화면 회귀 검증', () => {
     expect(await screen.findByText('제공기관 오류')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText('데이터 수집 중...')).not.toBeInTheDocument());
   });
+  it('shows 23505 duplicates as skipped instead of failed', async () => {
+    vi.stubGlobal('fetch', vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({ sources })))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        results: [{ source: 'gg-clinics', label: '경기도 의원', total: 1459, fetched: 1459, saved: 1433, skipped: 26, failed: 0 }],
+      }))));
+    render(<DataSyncModal onClose={vi.fn()} />);
+    await screen.findByText('1개 소스 선택됨');
+    fireEvent.click(screen.getByRole('button', { name: '동기화 시작' }));
+    expect(await screen.findByText(/중복 26건 건너뜀/)).toBeInTheDocument();
+    expect(screen.queryByText(/26건 실패/)).not.toBeInTheDocument();
+  });
 });

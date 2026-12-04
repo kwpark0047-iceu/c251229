@@ -66,4 +66,39 @@ describe('공공데이터 중복 조회 URL 크기', () => {
     expect(result).toMatchObject({ savedCount: 1, updatedCount: 1, failedCount: 0 });
     expect(patchAttempts).toBe(2);
   });
+
+  it('대량 저장의 일부가 23505여도 전체를 단건 저장으로 되돌리지 않는다', async () => {
+    let postAttempts = 0;
+    const leads = Array.from({ length: 8 }, (_, index) => ({
+      mgt_no: `GG_HOSPITAL_${index}`,
+      biz_name: `합성병원${index}`,
+      road_address: `경기도 합성시 ${index}번길`,
+      latitude: 37.5,
+      longitude: 127,
+    }));
+
+    const fetcher = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (!init?.method || init.method === 'GET') return Response.json([]);
+      if (init.method !== 'POST') return new Response(null, { status: 204 });
+
+      postAttempts++;
+      const payload = JSON.parse(String(init.body));
+      const rows = Array.isArray(payload) ? payload : [payload];
+      if (rows.some((row: { mgt_no?: string }) => row.mgt_no === 'GG_HOSPITAL_7')) {
+        return Response.json(
+          { code: '23505', message: 'duplicate key value violates unique constraint' },
+          { status: 409 }
+        );
+      }
+      return new Response(null, { status: 201 });
+    });
+    const client = createClient('http://127.0.0.1:54999', 'synthetic-key', {
+      auth: { persistSession: false, autoRefreshToken: false }, global: { fetch: fetcher },
+    });
+
+    const result = await upsertLeadsByMgtNo(client, leads);
+
+    expect(result).toMatchObject({ insertedCount: 7, skippedCount: 1, failedCount: 0 });
+    expect(postAttempts).toBeLessThan(9);
+  });
 });
